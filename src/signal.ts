@@ -101,10 +101,15 @@ export function getSignalColor(signal: Signal | null, strength: number): [number
     return [0.08, 0.08, 0.1];
   }
 
-  const hue = signal.id === 'signal_01' ? 0.0
-    : signal.id === 'signal_02' ? 0.62
-    : signal.id === 'signal_03' ? 0.33
-    : 0.12;
+  let hue: number;
+  if (signal.id === 'signal_01') hue = 0.0;
+  else if (signal.id === 'signal_02') hue = 0.62;
+  else if (signal.id === 'signal_03') hue = 0.33;
+  else if (signal.id.startsWith('temp_')) {
+    const hash = signal.id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
+    hue = (hash % 100) / 100;
+  }
+  else hue = 0.12;
 
   const sat = 0.7 * strength;
   const light = 0.35 * strength;

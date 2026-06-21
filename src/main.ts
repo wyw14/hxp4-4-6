@@ -6,6 +6,7 @@ import {
   getSignalColor,
   WeatherSystem,
   lerp,
+  clamp,
   type SignalMatch
 } from './signal';
 import type { Signal, SignalsData, TunerState, WeatherOffset } from './types';
@@ -17,6 +18,8 @@ class Game {
   private weatherSystem: WeatherSystem | null = null;
 
   private signals: Signal[] = [];
+  private tempSignals: Map<string, Signal> = new Map();
+  private tempCounter: number = 0;
   private tuner: TunerState = { vhf: 100, uhf: 400, antenna: 180 };
   private weatherOffset: WeatherOffset = { vhfShift: 0, uhfShift: 0, antennaShift: 0 };
   private currentMatch: SignalMatch = { signal: null, strength: 0, vhfMatch: 0, uhfMatch: 0, antennaMatch: 0 };
@@ -40,6 +43,22 @@ class Game {
     binaryStream: HTMLElement;
     foundCount: HTMLElement;
     audioToggle: HTMLButtonElement;
+    broadcastStudio: HTMLElement;
+    studioToggle: HTMLButtonElement;
+    bcName: HTMLInputElement;
+    bcDesc: HTMLInputElement;
+    bcVhfMin: HTMLInputElement;
+    bcVhfMax: HTMLInputElement;
+    bcUhfMin: HTMLInputElement;
+    bcUhfMax: HTMLInputElement;
+    bcAntMin: HTMLInputElement;
+    bcAntMax: HTMLInputElement;
+    bcIntensity: HTMLInputElement;
+    bcIntensityVal: HTMLElement;
+    bcCreate: HTMLButtonElement;
+    bcClear: HTMLButtonElement;
+    tempListEmpty: HTMLElement;
+    tempListItems: HTMLElement;
   };
 
   constructor() {
@@ -61,7 +80,23 @@ class Game {
       signalDescription: get('signalOverlay').querySelector('.signal-description') as HTMLElement,
       binaryStream: get('signalOverlay').querySelector('.binary-stream') as HTMLElement,
       foundCount: get('foundCount'),
-      audioToggle: get('audioToggle') as HTMLButtonElement
+      audioToggle: get('audioToggle') as HTMLButtonElement,
+      broadcastStudio: get('broadcastStudio'),
+      studioToggle: get('studioToggle') as HTMLButtonElement,
+      bcName: get('bcName') as HTMLInputElement,
+      bcDesc: get('bcDesc') as HTMLInputElement,
+      bcVhfMin: get('bcVhfMin') as HTMLInputElement,
+      bcVhfMax: get('bcVhfMax') as HTMLInputElement,
+      bcUhfMin: get('bcUhfMin') as HTMLInputElement,
+      bcUhfMax: get('bcUhfMax') as HTMLInputElement,
+      bcAntMin: get('bcAntMin') as HTMLInputElement,
+      bcAntMax: get('bcAntMax') as HTMLInputElement,
+      bcIntensity: get('bcIntensity') as HTMLInputElement,
+      bcIntensityVal: get('bcIntensityVal') as HTMLElement,
+      bcCreate: get('bcCreate') as HTMLButtonElement,
+      bcClear: get('bcClear') as HTMLButtonElement,
+      tempListEmpty: get('tempListEmpty'),
+      tempListItems: get('tempListItems')
     };
   }
 
@@ -119,6 +154,26 @@ class Game {
       this.elements.audioToggle.classList.toggle('active', enabled);
     });
 
+    this.elements.studioToggle.addEventListener('click', () => {
+      this.elements.broadcastStudio.classList.toggle('collapsed');
+      this.elements.studioToggle.textContent = this.elements.broadcastStudio.classList.contains('collapsed') ? '+' : '−';
+    });
+
+    this.elements.bcIntensity.addEventListener('input', () => {
+      const val = parseFloat(this.elements.bcIntensity.value);
+      this.elements.bcIntensityVal.textContent = val.toFixed(2);
+    });
+
+    this.elements.bcCreate.addEventListener('click', () => {
+      this.createTempSignal();
+    });
+
+    this.elements.bcClear.addEventListener('click', () => {
+      this.clearAllTempSignals();
+    });
+
+    this.refreshTempListUI();
+
     window.addEventListener('resize', () => {
       this.renderer?.resize();
     });
@@ -126,6 +181,118 @@ class Game {
     void this.knobController;
 
     this.animate();
+  }
+
+  private createTempSignal(): void {
+    const name = this.elements.bcName.value.trim() || 'Unnamed Broadcast';
+    const desc = this.elements.bcDesc.value.trim() || 'Temporary transmission';
+    let vhfMin = parseFloat(this.elements.bcVhfMin.value);
+    let vhfMax = parseFloat(this.elements.bcVhfMax.value);
+    let uhfMin = parseFloat(this.elements.bcUhfMin.value);
+    let uhfMax = parseFloat(this.elements.bcUhfMax.value);
+    let antMin = parseFloat(this.elements.bcAntMin.value);
+    let antMax = parseFloat(this.elements.bcAntMax.value);
+    const intensity = parseFloat(this.elements.bcIntensity.value);
+
+    if (vhfMin > vhfMax) [vhfMin, vhfMax] = [vhfMax, vhfMin];
+    if (uhfMin > uhfMax) [uhfMin, uhfMax] = [uhfMax, uhfMin];
+    if (antMin > antMax) [antMin, antMax] = [antMax, antMin];
+
+    vhfMin = clamp(vhfMin, 0, 250);
+    vhfMax = clamp(vhfMax, 0, 250);
+    uhfMin = clamp(uhfMin, 100, 800);
+    uhfMax = clamp(uhfMax, 100, 800);
+    antMin = clamp(antMin, 0, 360);
+    antMax = clamp(antMax, 0, 360);
+
+    if (vhfMin === vhfMax) vhfMax = vhfMin + 1;
+    if (uhfMin === uhfMax) uhfMax = uhfMin + 1;
+    if (antMin === antMax) antMax = antMin + 1;
+
+    this.tempCounter++;
+    const id = `temp_${Date.now()}_${this.tempCounter}`;
+    const fragment = '#' + Array.from({ length: 24 }, () => Math.round(Math.random()).toString()).join('');
+
+    const tempSignal: Signal = {
+      id,
+      name,
+      description: desc,
+      fragmentPath: fragment,
+      vhfRange: [vhfMin, vhfMax],
+      uhfRange: [uhfMin, uhfMax],
+      antennaAngle: [antMin, antMax],
+      intensity: Math.max(0.1, Math.min(1, intensity)),
+      weatherAffected: false
+    };
+
+    this.tempSignals.set(id, tempSignal);
+    this.signals.push(tempSignal);
+    this.refreshTempListUI();
+    this.updateFoundCount();
+  }
+
+  private removeTempSignal(id: string): void {
+    if (this.tempSignals.has(id)) {
+      this.tempSignals.delete(id);
+      this.signals = this.signals.filter(s => s.id !== id);
+      this.refreshTempListUI();
+      this.updateFoundCount();
+    }
+  }
+
+  private clearAllTempSignals(): void {
+    for (const id of this.tempSignals.keys()) {
+      this.signals = this.signals.filter(s => s.id !== id);
+    }
+    this.tempSignals.clear();
+    this.refreshTempListUI();
+    this.updateFoundCount();
+  }
+
+  private refreshTempListUI(): void {
+    const items = this.elements.tempListItems;
+    items.innerHTML = '';
+
+    if (this.tempSignals.size === 0) {
+      this.elements.tempListEmpty.style.display = 'block';
+      return;
+    }
+
+    this.elements.tempListEmpty.style.display = 'none';
+
+    for (const signal of this.tempSignals.values()) {
+      const item = document.createElement('div');
+      item.className = 'temp-signal-item';
+
+      const info = document.createElement('div');
+      info.className = 'temp-signal-info';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'temp-signal-name';
+      nameEl.textContent = signal.name;
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'temp-signal-meta';
+      metaEl.textContent = `VHF ${signal.vhfRange[0]}-${signal.vhfRange[1]} | UHF ${signal.uhfRange[0]}-${signal.uhfRange[1]} | ANT ${signal.antennaAngle[0]}-${signal.antennaAngle[1]} | I ${signal.intensity.toFixed(2)}`;
+
+      info.appendChild(nameEl);
+      info.appendChild(metaEl);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'temp-signal-remove';
+      removeBtn.textContent = '✕';
+      removeBtn.addEventListener('click', () => {
+        this.removeTempSignal(signal.id);
+      });
+
+      item.appendChild(info);
+      item.appendChild(removeBtn);
+      items.appendChild(item);
+    }
+  }
+
+  private updateFoundCount(): void {
+    this.elements.foundCount.textContent = `Signals found: ${this.foundSignals.size} / ${this.signals.length}`;
   }
 
   private async loadSignals(): Promise<SignalsData> {
@@ -215,10 +382,16 @@ class Game {
 
       this.audioManager.setNoiseIntensity(this.smoothedStrength);
       if (this.currentMatch.signal && this.smoothedStrength > 0.3) {
-        const baseFreq = this.currentMatch.signal.id === 'signal_01' ? 220
-          : this.currentMatch.signal.id === 'signal_02' ? 440
-          : this.currentMatch.signal.id === 'signal_03' ? 660
-          : 330;
+        let baseFreq: number;
+        const sigId = this.currentMatch.signal.id;
+        if (sigId === 'signal_01') baseFreq = 220;
+        else if (sigId === 'signal_02') baseFreq = 440;
+        else if (sigId === 'signal_03') baseFreq = 660;
+        else if (sigId.startsWith('temp_')) {
+          const hash = sigId.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
+          baseFreq = 180 + (hash % 40) * 15;
+        }
+        else baseFreq = 330;
         const wobble = Math.sin(performance.now() * 0.008) * 15;
         this.audioManager.setSignalTone(baseFreq + wobble, this.smoothedStrength);
       } else {

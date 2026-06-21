@@ -8,6 +8,68 @@
 </head>
 <body>
   <div id="app">
+    <div class="broadcast-studio" id="broadcastStudio">
+      <div class="studio-header">
+        <span class="studio-title">⚡ TEMP BROADCAST STUDIO</span>
+        <button class="studio-toggle" id="studioToggle">−</button>
+      </div>
+      <div class="studio-body" id="studioBody">
+        <div class="form-group">
+          <label class="form-label">NAME</label>
+          <input type="text" class="form-input" id="bcName" placeholder="My Broadcast" maxlength="32" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">DESCRIPTION</label>
+          <input type="text" class="form-input" id="bcDesc" placeholder="Tuning into the void..." maxlength="64" />
+        </div>
+        <div class="form-row">
+          <div class="form-group half">
+            <label class="form-label">VHF MIN</label>
+            <input type="number" class="form-input" id="bcVhfMin" value="50" min="0" max="250" />
+          </div>
+          <div class="form-group half">
+            <label class="form-label">VHF MAX</label>
+            <input type="number" class="form-input" id="bcVhfMax" value="60" min="0" max="250" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group half">
+            <label class="form-label">UHF MIN</label>
+            <input type="number" class="form-input" id="bcUhfMin" value="300" min="100" max="800" />
+          </div>
+          <div class="form-group half">
+            <label class="form-label">UHF MAX</label>
+            <input type="number" class="form-input" id="bcUhfMax" value="320" min="100" max="800" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group half">
+            <label class="form-label">ANT MIN</label>
+            <input type="number" class="form-input" id="bcAntMin" value="90" min="0" max="360" />
+          </div>
+          <div class="form-group half">
+            <label class="form-label">ANT MAX</label>
+            <input type="number" class="form-input" id="bcAntMax" value="110" min="0" max="360" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">INTENSITY</label>
+          <div class="slider-row">
+            <input type="range" class="form-slider" id="bcIntensity" min="0.1" max="1" step="0.05" value="0.8" />
+            <span class="slider-value" id="bcIntensityVal">0.80</span>
+          </div>
+        </div>
+        <div class="studio-actions">
+          <button class="btn-broadcast" id="bcCreate">▶ GO ON AIR</button>
+          <button class="btn-clear" id="bcClear">✕ CLEAR</button>
+        </div>
+        <div class="temp-signals-list" id="tempSignalsList">
+          <div class="temp-list-label">ACTIVE TEMP SIGNALS</div>
+          <div class="temp-list-empty" id="tempListEmpty">No temporary signals</div>
+          <div class="temp-list-items" id="tempListItems"></div>
+        </div>
+      </div>
+    </div>
     <div class="tv-frame">
       <div class="tv-screen-container">
         <canvas id="glCanvas"></canvas>
